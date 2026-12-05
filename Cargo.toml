@@ -1,0 +1,50 @@
+[package]
+name = "nyanyabot-connect"
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+publish = false
+description = "NyaNyaBot 的客户端侧协议桥：以自定义加密协议连接宿主，对外提供 OneBot / Milky / Satori"
+
+[[bin]]
+name = "nyanyabot-connect"
+path = "src/main.rs"
+
+[dependencies]
+# 异步运行时
+tokio = { version = "1", features = ["full"] }
+
+# 序列化
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+
+# 加密（Noise 框架）
+# 精简 features：只启用实际用到的原语，避免引入不需要的算法实现。
+snow = { version = "0.10", default-features = false, features = [
+	"use-curve25519",
+	"use-chacha20poly1305",
+	"use-blake2",
+	"use-sha2",
+	"use-getrandom",
+	"std",
+] }
+
+# 密钥材料的 base64 编解码
+base64 = "0.22"
+
+# 错误类型
+anyhow = "1"
+async-trait = "0.1"
+axum = { version = "0.8", features = ["ws"] }
+
+# OneBot 下游：正向 WebSocket 客户端（仅 ws://，wss 由反代终止）
+tokio-tungstenite = { version = "0.26", default-features = false, features = ["connect", "handshake"] }
+futures-util = { version = "0.3", default-features = false, features = ["sink", "std"] }
+
+# 日志
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+
+[dev-dependencies]
+tokio = { version = "1", features = ["full"] }
+tempfile = "3"
