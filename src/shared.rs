@@ -81,13 +81,17 @@ pub fn check_inbound_token(
             .strip_prefix("Bearer ")
             .or_else(|| raw.strip_prefix("bearer "))
             .map(str::trim);
-        if let Some(t) = token && constant_time_eq(t, expected) {
+        if let Some(t) = token
+            && constant_time_eq(t, expected)
+        {
             return Ok(());
         }
     }
 
     // ?access_token=<token>
-    if let Some(t) = query_token && constant_time_eq(t, expected) {
+    if let Some(t) = query_token
+        && constant_time_eq(t, expected)
+    {
         return Ok(());
     }
 

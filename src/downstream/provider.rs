@@ -146,7 +146,13 @@ impl ProviderQuirks {
             _ => (true, true, true, true),
         };
 
-        Self { provider: pid, group_admin, nudge, extended_api, events_stable }
+        Self {
+            provider: pid,
+            group_admin,
+            nudge,
+            extended_api,
+            events_stable,
+        }
     }
 
     /// 提供者是否支持指定 action。
@@ -232,7 +238,10 @@ mod tests {
         assert_eq!(detect_provider("SnowLuma"), ImProvider::SnowLuma);
         assert_eq!(detect_provider("snowluma runtime"), ImProvider::SnowLuma);
         assert_eq!(detect_provider("PicoOnebot"), ImProvider::PicoOnebot);
-        assert_eq!(detect_provider("pico onebot on android"), ImProvider::PicoOnebot);
+        assert_eq!(
+            detect_provider("pico onebot on android"),
+            ImProvider::PicoOnebot
+        );
     }
 
     #[test]
@@ -302,7 +311,10 @@ mod tests {
     #[test]
     fn provider_from_empty_info_is_unknown() {
         let info = json!({ "status": "ok", "data": null });
-        assert!(matches!(provider_from_version_info(&info), ImProvider::Unknown(_)));
+        assert!(matches!(
+            provider_from_version_info(&info),
+            ImProvider::Unknown(_)
+        ));
     }
 
     // ---- 差异表 ----
@@ -312,7 +324,12 @@ mod tests {
         let q = ProviderQuirks::of(&ImProvider::PicoOnebot);
         assert!(!q.group_admin);
         assert!(!q.nudge);
-        for a in ["set_group_ban", "set_group_kick", "set_group_card", "set_group_admin"] {
+        for a in [
+            "set_group_ban",
+            "set_group_kick",
+            "set_group_card",
+            "set_group_admin",
+        ] {
             assert!(!q.supports(a), "PicoOnebot 应拦截 {a}");
         }
         assert!(!q.supports("group_poke"));
@@ -355,13 +372,22 @@ mod tests {
     fn every_quirk_supports_all_basic_actions() {
         // 任何平台都不得拦截基础收发/查询，否则等于砍掉机器人核心能力
         let basics = [
-            "send_group_msg", "send_private_msg", "send_msg",
-            "get_group_list", "get_group_member_list", "get_login_info",
-            "get_msg", "delete_msg", "get_image",
+            "send_group_msg",
+            "send_private_msg",
+            "send_msg",
+            "get_group_list",
+            "get_group_member_list",
+            "get_login_info",
+            "get_msg",
+            "delete_msg",
+            "get_image",
         ];
         for p in [
-            ImProvider::NapCat, ImProvider::LuckyLillia, ImProvider::SnowLuma,
-            ImProvider::PicoOnebot, ImProvider::Lagrange,
+            ImProvider::NapCat,
+            ImProvider::LuckyLillia,
+            ImProvider::SnowLuma,
+            ImProvider::PicoOnebot,
+            ImProvider::Lagrange,
             ImProvider::Unknown("x".into()),
         ] {
             let q = ProviderQuirks::of(&p);

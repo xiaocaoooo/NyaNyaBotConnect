@@ -134,7 +134,9 @@ impl OneBotDownstream {
         let read_task = tokio::spawn(async move {
             while let Some(frame) = reader.next().await {
                 let Ok(frame) = frame else { break };
-                let WsMessage::Text(text) = frame else { continue };
+                let WsMessage::Text(text) = frame else {
+                    continue;
+                };
                 let Ok(value) = serde_json::from_str::<Value>(&text) else {
                     continue;
                 };
@@ -174,7 +176,10 @@ impl OneBotDownstream {
     /// 在本地拦截该平台不支持的动作（不发无谓的网络请求）。
     async fn fetch_login_info(&self) {
         if let Ok(resp) = self.call(0, "get_login_info", Value::Null).await
-            && let Some(id) = resp.get("data").and_then(|d| d.get("user_id")).and_then(|v| v.as_i64())
+            && let Some(id) = resp
+                .get("data")
+                .and_then(|d| d.get("user_id"))
+                .and_then(|v| v.as_i64())
         {
             *self.self_id.lock().expect("self_id mutex") = Some(id);
             info!(self_id = id, "onebot downstream: bot identified");
@@ -294,7 +299,10 @@ mod tests {
 
     #[test]
     fn ids_are_unique() {
-        assert_ne!(crate::shared::next_request_id(), crate::shared::next_request_id());
+        assert_ne!(
+            crate::shared::next_request_id(),
+            crate::shared::next_request_id()
+        );
     }
 
     #[tokio::test]

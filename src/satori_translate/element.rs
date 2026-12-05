@@ -344,11 +344,7 @@ fn parse_open_tag(chars: &[char], pos: &mut usize) -> Option<(Element, bool)> {
                     i += 1;
                 }
             } else {
-                while i < len
-                    && !chars[i].is_whitespace()
-                    && chars[i] != '>'
-                    && chars[i] != '/'
-                {
+                while i < len && !chars[i].is_whitespace() && chars[i] != '>' && chars[i] != '/' {
                     value.push(chars[i]);
                     i += 1;
                 }
@@ -430,7 +426,9 @@ fn decode_entity(entity: &str) -> Option<Cow<'static, str>> {
     if let Some(s) = named {
         return Some(Cow::Borrowed(s));
     }
-    let digits = entity.strip_prefix("#x").or_else(|| entity.strip_prefix("#X"));
+    let digits = entity
+        .strip_prefix("#x")
+        .or_else(|| entity.strip_prefix("#X"));
     let (digits, radix) = match digits {
         Some(hex) => (hex, 16),
         None => (entity.strip_prefix('#')?, 10),
@@ -524,15 +522,23 @@ mod tests {
 
     #[test]
     fn boolean_attrs_true_and_false() {
-        let mut el = Element::new("at").with_attr("id", "5").with_attr("attach", "true");
+        let mut el = Element::new("at")
+            .with_attr("id", "5")
+            .with_attr("attach", "true");
         // attrs 是 BTreeMap，属性顺序按 key 字典序（确定性输出）。
         assert_eq!(el.to_xhtml(), r#"<at attach id="5"/>"#);
         el.attrs.insert("attach".into(), "false".into());
         assert_eq!(el.to_xhtml(), r#"<at no-attach id="5"/>"#);
 
         let parsed = parse(r#"<at attach id="5" no-bold/>"#);
-        assert_eq!(parsed[0].attrs.get("attach").map(String::as_str), Some("true"));
-        assert_eq!(parsed[0].attrs.get("bold").map(String::as_str), Some("false"));
+        assert_eq!(
+            parsed[0].attrs.get("attach").map(String::as_str),
+            Some("true")
+        );
+        assert_eq!(
+            parsed[0].attrs.get("bold").map(String::as_str),
+            Some("false")
+        );
     }
 
     #[test]
@@ -603,8 +609,8 @@ mod tests {
         assert_eq!(nested.children[0].as_text(), Some("hi"));
 
         // 缺字段也要能解析
-        let minimal: Element = serde_json::from_value(serde_json::json!({"type":"br"}))
-            .expect("deserialize minimal");
+        let minimal: Element =
+            serde_json::from_value(serde_json::json!({"type":"br"})).expect("deserialize minimal");
         assert!(minimal.attrs.is_empty());
     }
 }

@@ -152,7 +152,12 @@ impl Message {
 }
 
 /// 构造一条 `call` 消息。
-pub fn call(id: impl Into<String>, self_id: i64, action: impl Into<String>, params: Value) -> Message {
+pub fn call(
+    id: impl Into<String>,
+    self_id: i64,
+    action: impl Into<String>,
+    params: Value,
+) -> Message {
     Message::Call {
         v: PROTOCOL_VERSION,
         id: id.into(),
@@ -278,7 +283,10 @@ mod tests {
         let back = Message::decode(&bytes).expect("decode");
         match back {
             Message::Reply {
-                status, retcode, msg: m, ..
+                status,
+                retcode,
+                msg: m,
+                ..
             } => {
                 assert_eq!(status, "failed");
                 assert_eq!(retcode, -403);

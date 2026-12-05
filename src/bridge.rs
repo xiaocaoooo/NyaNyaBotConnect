@@ -170,7 +170,12 @@ mod tests {
         };
         let reply = handle_upstream_call(&d, "r1".into(), 10001, "send_msg", json!({})).await;
         match reply {
-            Message::Reply { status, retcode, msg, .. } => {
+            Message::Reply {
+                status,
+                retcode,
+                msg,
+                ..
+            } => {
                 assert_eq!(status, "failed");
                 assert_eq!(retcode, -403);
                 assert_eq!(msg, "not logged in");
@@ -188,7 +193,12 @@ mod tests {
         };
         let reply = handle_upstream_call(&d, "r2".into(), 0, "send_msg", json!({})).await;
         match reply {
-            Message::Reply { status, retcode, msg, .. } => {
+            Message::Reply {
+                status,
+                retcode,
+                msg,
+                ..
+            } => {
                 assert_eq!(status, "failed");
                 assert_eq!(retcode, -1);
                 assert!(msg.contains("connection refused"));
@@ -237,7 +247,14 @@ mod tests {
         let v = json!({"status":"ok","retcode":0,"msg":"done","data":{"x":1}});
         let reply = reply_from_result("r1".into(), Ok(v));
         match reply {
-            Message::Reply { id, status, retcode, msg, data, .. } => {
+            Message::Reply {
+                id,
+                status,
+                retcode,
+                msg,
+                data,
+                ..
+            } => {
                 assert_eq!(id, "r1");
                 assert_eq!(status, "ok");
                 assert_eq!(retcode, 0);
@@ -253,7 +270,12 @@ mod tests {
         let v = json!({"status":"failed","retcode":-403,"msg":"denied","data":null});
         let reply = reply_from_result("r2".into(), Ok(v));
         match reply {
-            Message::Reply { status, retcode, msg, .. } => {
+            Message::Reply {
+                status,
+                retcode,
+                msg,
+                ..
+            } => {
                 assert_eq!(status, "failed");
                 assert_eq!(retcode, -403);
                 assert_eq!(msg, "denied");
@@ -266,7 +288,12 @@ mod tests {
     fn reply_from_result_err_becomes_transport_failure() {
         let reply = reply_from_result("r3".into(), Err(anyhow::anyhow!("network unreachable")));
         match reply {
-            Message::Reply { status, retcode, msg, .. } => {
+            Message::Reply {
+                status,
+                retcode,
+                msg,
+                ..
+            } => {
                 assert_eq!(status, "failed");
                 assert_eq!(retcode, -1);
                 assert!(msg.contains("network unreachable"));

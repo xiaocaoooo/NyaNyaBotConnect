@@ -145,7 +145,10 @@ impl MilkyDownstream {
             let mut stream = tokio::net::TcpStream::connect(hostport)
                 .await
                 .with_context(|| format!("milky: connect {hostport}"))?;
-            stream.write_all(req.as_bytes()).await.context("milky: write")?;
+            stream
+                .write_all(req.as_bytes())
+                .await
+                .context("milky: write")?;
             let mut buf = Vec::new();
             stream.read_to_end(&mut buf).await.context("milky: read")?;
             Ok::<Vec<u8>, anyhow::Error>(buf)

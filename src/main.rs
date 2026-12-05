@@ -25,8 +25,7 @@ use std::sync::Arc;
 use anyhow::{Context, Result};
 use nyanyabot_connect::config::{Config, b64};
 use nyanyabot_connect::downstream::{
-    Downstream, MilkyDownstream, OneBotDownstream, OneBotMulti, OneBotMultiConfig,
-    SatoriDownstream,
+    Downstream, MilkyDownstream, OneBotDownstream, OneBotMulti, OneBotMultiConfig, SatoriDownstream,
 };
 use nyanyabot_connect::{crypto, session, wsstream::WsByteStream};
 use serde_json::Value;
@@ -65,7 +64,9 @@ async fn main() -> Result<()> {
 }
 
 /// 按配置建立下游。
-fn build_downstream(ds: &nyanyabot_connect::config::DownstreamConfig) -> Result<Arc<dyn Downstream>> {
+fn build_downstream(
+    ds: &nyanyabot_connect::config::DownstreamConfig,
+) -> Result<Arc<dyn Downstream>> {
     match ds.kind.as_str() {
         "onebot" => {
             if ds.url.trim().is_empty() {
@@ -77,7 +78,10 @@ fn build_downstream(ds: &nyanyabot_connect::config::DownstreamConfig) -> Result<
             if ds.endpoint.trim().is_empty() {
                 anyhow::bail!("downstream.kind=milky 需要配置 endpoint");
             }
-            Ok(Arc::new(MilkyDownstream::new(&ds.endpoint, &ds.access_token)))
+            Ok(Arc::new(MilkyDownstream::new(
+                &ds.endpoint,
+                &ds.access_token,
+            )))
         }
         "satori" => {
             if ds.endpoint.trim().is_empty() {
@@ -130,14 +134,19 @@ async fn run(config_path: &str) -> Result<()> {
                     http_webhook_listen: d.http_webhook_listen.clone(),
                     access_token: d.access_token.clone(),
                 }));
-                ds.clone().spawn(sink.clone()).context("启动 onebot 多形态入站")?;
+                ds.clone()
+                    .spawn(sink.clone())
+                    .context("启动 onebot 多形态入站")?;
             } else {
                 let ds = Arc::new(OneBotDownstream::new(&d.url, &d.access_token));
                 ds.spawn(sink.clone());
             }
         }
         "milky" => {
-            let ds = Arc::new(MilkyDownstream::new(&cfg.downstream.endpoint, &cfg.downstream.access_token));
+            let ds = Arc::new(MilkyDownstream::new(
+                &cfg.downstream.endpoint,
+                &cfg.downstream.access_token,
+            ));
             ds.spawn(sink.clone()).context("启动 milky 事件循环")?;
         }
         "satori" => {
@@ -155,7 +164,10 @@ async fn run(config_path: &str) -> Result<()> {
     // ---- 2. 上游：WS 连接 + initiator 握手 ----
     let key_id = cfg.key_id_bytes()?;
     let local_private = b64(&cfg.upstream.private_key, "upstream.private_key")?;
-    let remote_public = b64(&cfg.upstream.remote_public_key, "upstream.remote_public_key")?;
+    let remote_public = b64(
+        &cfg.upstream.remote_public_key,
+        "upstream.remote_public_key",
+    )?;
     let psk = b64(&cfg.upstream.psk, "upstream.psk")?;
 
     let (socket, _resp) = tokio_tungstenite::connect_async(&cfg.upstream.url)
@@ -163,15 +175,9 @@ async fn run(config_path: &str) -> Result<()> {
         .with_context(|| format!("连接上游 {} 失败", cfg.upstream.url))?;
     let mut stream = WsByteStream::new(socket);
 
-    let transport = session::handshake(
-        &mut stream,
-        &key_id,
-        &local_private,
-        &remote_public,
-        &psk,
-    )
-    .await
-    .context("上游握手失败")?;
+    let transport = session::handshake(&mut stream, &key_id, &local_private, &remote_public, &psk)
+        .await
+        .context("上游握手失败")?;
     info!("上游握手完成");
 
     // ---- 3. 会话循环 ----
@@ -184,7 +190,9 @@ async fn run(config_path: &str) -> Result<()> {
 
     // ---- 5. WebUI（可选）----
     let stats = nyanyabot_connect::webui::Stats::new();
-    stats.upstream_connected.store(true, std::sync::atomic::Ordering::Relaxed);
+    stats
+        .upstream_connected
+        .store(true, std::sync::atomic::Ordering::Relaxed);
     if !cfg.webui.listen_addr.is_empty() {
         let bot_ds = downstream.clone();
         let summary = serde_json::json!({
@@ -222,7 +230,9 @@ async fn run(config_path: &str) -> Result<()> {
             warn!(error = %err, "上游已断开");
             break;
         }
-        stats.events_forwarded.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        stats
+            .events_forwarded
+            .fetch_add(1, std::sync::atomic::Ordering::Relaxed);
     }
 
     warn!("事件通道结束，进程退出");

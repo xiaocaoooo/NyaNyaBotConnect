@@ -57,11 +57,7 @@ impl Handshake {
     ///
     /// `local_private` 是自己的静态私钥；`remote_public` 是对方（NyaNyaBot）的静态公钥；
     /// `psk` 是这一对连接专属的预共享密钥。
-    pub fn initiator(
-        local_private: &[u8],
-        remote_public: &[u8],
-        psk: &[u8],
-    ) -> Result<Self> {
+    pub fn initiator(local_private: &[u8], remote_public: &[u8], psk: &[u8]) -> Result<Self> {
         check_len("local_private", local_private, PRIVATE_KEY_LEN)?;
         check_len("remote_public", remote_public, PUBLIC_KEY_LEN)?;
         check_len("psk", psk, PSK_LEN)?;
@@ -80,11 +76,7 @@ impl Handshake {
     }
 
     /// 以 **responder** 身份构造（NyaNyaBot 侧使用）。
-    pub fn responder(
-        local_private: &[u8],
-        remote_public: &[u8],
-        psk: &[u8],
-    ) -> Result<Self> {
+    pub fn responder(local_private: &[u8], remote_public: &[u8], psk: &[u8]) -> Result<Self> {
         check_len("local_private", local_private, PRIVATE_KEY_LEN)?;
         check_len("remote_public", remote_public, PUBLIC_KEY_LEN)?;
         check_len("psk", psk, PSK_LEN)?;
@@ -188,7 +180,10 @@ impl Transport {
             );
         }
         let mut buf = vec![0u8; MAX_NOISE_MESSAGE];
-        let n = self.state.write_message(plaintext, &mut buf).context("noise seal")?;
+        let n = self
+            .state
+            .write_message(plaintext, &mut buf)
+            .context("noise seal")?;
         buf.truncate(n);
 
         // 计数器驱动的密钥轮换。
@@ -295,10 +290,8 @@ mod tests {
         let (resp_priv, resp_pub) = generate_keypair().expect("keygen responder");
         let psk = vec![7u8; PSK_LEN];
 
-        let mut initiator =
-            Handshake::initiator(&init_priv, &resp_pub, &psk).expect("initiator");
-        let mut responder =
-            Handshake::responder(&resp_priv, &init_pub, &psk).expect("responder");
+        let mut initiator = Handshake::initiator(&init_priv, &resp_pub, &psk).expect("initiator");
+        let mut responder = Handshake::responder(&resp_priv, &init_pub, &psk).expect("responder");
 
         // KKpsk0 是 1 RTT：m1 -> m2
         let m1 = initiator.write().expect("m1");
@@ -463,8 +456,7 @@ mod tests {
     fn into_transport_before_finished_is_refused() {
         let (init_priv, _) = generate_keypair().expect("k1");
         let (_, resp_pub) = generate_keypair().expect("k2");
-        let handshake =
-            Handshake::initiator(&init_priv, &resp_pub, &[0u8; PSK_LEN]).expect("init");
+        let handshake = Handshake::initiator(&init_priv, &resp_pub, &[0u8; PSK_LEN]).expect("init");
         // 还没 write/read 过，握手未完成
         assert!(handshake.into_transport().is_err());
     }

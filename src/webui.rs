@@ -83,7 +83,9 @@ pub fn spawn(addr: &str, state: Arc<WebState>) -> Result<tokio::task::JoinHandle
     }))
 }
 
-async fn status_json(axum::extract::State(state): axum::extract::State<Arc<WebState>>) -> axum::Json<Value> {
+async fn status_json(
+    axum::extract::State(state): axum::extract::State<Arc<WebState>>,
+) -> axum::Json<Value> {
     let bots = (state.bot_ids)();
     axum::Json(json!({
         "upstream": {
@@ -103,7 +105,9 @@ async fn status_json(axum::extract::State(state): axum::extract::State<Arc<WebSt
     }))
 }
 
-async fn index(axum::extract::State(state): axum::extract::State<Arc<WebState>>) -> axum::response::Html<String> {
+async fn index(
+    axum::extract::State(state): axum::extract::State<Arc<WebState>>,
+) -> axum::response::Html<String> {
     let bots = (state.bot_ids)();
     let connected = state.stats.upstream_connected.load(Ordering::Relaxed);
     let body = format!(
@@ -132,7 +136,10 @@ h1{{font-size:20px}} .card{{border:1px solid #e3e3e3;border-radius:10px;padding:
         bots = if bots.is_empty() {
             "（无）".to_string()
         } else {
-            bots.iter().map(|b| b.to_string()).collect::<Vec<_>>().join(", ")
+            bots.iter()
+                .map(|b| b.to_string())
+                .collect::<Vec<_>>()
+                .join(", ")
         },
         uptime = state.stats.uptime_secs(),
         events = state.stats.events_forwarded.load(Ordering::Relaxed),

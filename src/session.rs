@@ -60,7 +60,10 @@ where
     S: tokio::io::AsyncRead + tokio::io::AsyncWrite + Unpin,
 {
     // 1. 明文 key_id 前导
-    stream.write_all(key_id).await.context("connect: write key_id")?;
+    stream
+        .write_all(key_id)
+        .await
+        .context("connect: write key_id")?;
     stream.flush().await.context("connect: flush key_id")?;
 
     let mut handshake = Handshake::initiator(local_private, remote_public, psk)?;
@@ -76,16 +79,24 @@ where
 
     // 3. m2
     let mut len_buf = [0u8; LEN_PREFIX];
-    stream.read_exact(&mut len_buf).await.context("connect: read m2 len")?;
+    stream
+        .read_exact(&mut len_buf)
+        .await
+        .context("connect: read m2 len")?;
     let m2_len = u32::from_be_bytes(len_buf) as usize;
     if m2_len > MAX_CIPHERTEXT {
         bail!("connect: handshake message too large");
     }
     let mut m2 = vec![0u8; m2_len];
-    stream.read_exact(&mut m2).await.context("connect: read m2")?;
+    stream
+        .read_exact(&mut m2)
+        .await
+        .context("connect: read m2")?;
     handshake.read(&m2).context("connect: read m2")?;
 
-    handshake.into_transport().context("connect: into transport")
+    handshake
+        .into_transport()
+        .context("connect: into transport")
 }
 
 /// 会话句柄：向下游转发上游请求，向上游推送下游事件。
@@ -115,11 +126,7 @@ impl Session {
 /// 在已握手的流上跑会话循环。
 ///
 /// 返回的 [`Session`] 可用于推送下游事件；读循环在后台任务中运行。
-pub fn spawn_session<S>(
-    transport: Transport,
-    stream: S,
-    downstream: Arc<dyn Downstream>,
-) -> Session
+pub fn spawn_session<S>(transport: Transport, stream: S, downstream: Arc<dyn Downstream>) -> Session
 where
     S: tokio::io::AsyncRead + tokio::io::AsyncWrite + Send + Unpin + 'static,
 {
@@ -143,7 +150,9 @@ where
                 };
 
                 for piece in fragments {
-                    let Ok(plaintext) = piece.encode() else { continue };
+                    let Ok(plaintext) = piece.encode() else {
+                        continue;
+                    };
                     let frame = {
                         let mut guard = transport.lock().expect("transport mutex");
                         match guard.seal(&plaintext) {
@@ -177,7 +186,9 @@ where
             let mut reassembler = crate::fragment::Reassembler::new();
             loop {
                 let mut chunk = [0u8; 8192];
-                let Ok(n) = reader.read(&mut chunk).await else { break };
+                let Ok(n) = reader.read(&mut chunk).await else {
+                    break;
+                };
                 if n == 0 {
                     debug!("connect: upstream closed");
                     break;
@@ -214,7 +225,14 @@ where
                     };
 
                     // 分片先进重组器；未收齐则跳过本轮
-                    let msg = if let Message::Frag { msg_id, seq, total, data, .. } = msg {
+                    let msg = if let Message::Frag {
+                        msg_id,
+                        seq,
+                        total,
+                        data,
+                        ..
+                    } = msg
+                    {
                         match reassembler.push(&msg_id, seq, total, &data) {
                             Ok(Some(whole)) => whole,
                             Ok(None) => continue,

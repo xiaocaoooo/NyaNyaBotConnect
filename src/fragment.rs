@@ -121,7 +121,13 @@ impl Reassembler {
     /// - 未收齐 → 返回 `Ok(None)`
     /// - 收齐 → 返回拼装好的 [`Message`]
     /// - 协议不合法（如 `seq >= total`、base64 坏）→ 返回 `Err`
-    pub fn push(&mut self, msg_id: &str, seq: u32, total: u32, data: &str) -> Result<Option<Message>> {
+    pub fn push(
+        &mut self,
+        msg_id: &str,
+        seq: u32,
+        total: u32,
+        data: &str,
+    ) -> Result<Option<Message>> {
         if total == 0 {
             bail!("fragment: total must be >= 1");
         }
@@ -284,7 +290,13 @@ mod tests {
 
         let mut out = None;
         for i in order {
-            if let Message::Frag { msg_id, seq, total, data, .. } = &parts[i]
+            if let Message::Frag {
+                msg_id,
+                seq,
+                total,
+                data,
+                ..
+            } = &parts[i]
                 && let Some(m) = re.push(msg_id, *seq, *total, data).unwrap()
             {
                 out = Some(m);
@@ -303,7 +315,13 @@ mod tests {
         // 第一片喂三次
         let mut out = None;
         for _ in 0..3 {
-            if let Message::Frag { msg_id, seq, total, data, .. } = &parts[0]
+            if let Message::Frag {
+                msg_id,
+                seq,
+                total,
+                data,
+                ..
+            } = &parts[0]
                 && let Some(m) = re.push(msg_id, *seq, *total, data).unwrap()
             {
                 out = Some(m);
@@ -312,7 +330,13 @@ mod tests {
         assert!(out.is_none(), "重复片不应触发完成");
 
         for p in parts.iter().skip(1) {
-            if let Message::Frag { msg_id, seq, total, data, .. } = p
+            if let Message::Frag {
+                msg_id,
+                seq,
+                total,
+                data,
+                ..
+            } = p
                 && let Some(m) = re.push(msg_id, *seq, *total, data).unwrap()
             {
                 out = Some(m);
@@ -378,12 +402,24 @@ mod tests {
         // 交错喂入
         let n = pa.len().max(pb.len());
         for i in 0..n {
-            if let Some(Message::Frag { msg_id, seq, total, data, .. }) = pa.get(i)
+            if let Some(Message::Frag {
+                msg_id,
+                seq,
+                total,
+                data,
+                ..
+            }) = pa.get(i)
                 && let Some(m) = re.push(msg_id, *seq, *total, data).unwrap()
             {
                 got_a = Some(m);
             }
-            if let Some(Message::Frag { msg_id, seq, total, data, .. }) = pb.get(i)
+            if let Some(Message::Frag {
+                msg_id,
+                seq,
+                total,
+                data,
+                ..
+            }) = pb.get(i)
                 && let Some(m) = re.push(msg_id, *seq, *total, data).unwrap()
             {
                 got_b = Some(m);
@@ -397,8 +433,14 @@ mod tests {
     fn fragment_ids_are_unique() {
         let a = fragment(&big_event(200 * 1024)).unwrap();
         let b = fragment(&big_event(200 * 1024)).unwrap();
-        let id_a = match &a[0] { Message::Frag { msg_id, .. } => msg_id.clone(), _ => unreachable!() };
-        let id_b = match &b[0] { Message::Frag { msg_id, .. } => msg_id.clone(), _ => unreachable!() };
+        let id_a = match &a[0] {
+            Message::Frag { msg_id, .. } => msg_id.clone(),
+            _ => unreachable!(),
+        };
+        let id_b = match &b[0] {
+            Message::Frag { msg_id, .. } => msg_id.clone(),
+            _ => unreachable!(),
+        };
         assert_ne!(id_a, id_b);
     }
 

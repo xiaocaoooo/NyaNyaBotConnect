@@ -30,8 +30,8 @@ pub mod crypto;
 pub mod downstream;
 pub mod fragment;
 pub mod protocol;
-pub mod session;
 pub mod satori_translate;
+pub mod session;
 pub mod shared;
 pub mod webui;
 pub mod wsstream;
@@ -56,8 +56,7 @@ pub use downstream::provider::{
 /// 私有 API 归属表 + 判定。
 pub mod private_api {
     pub use crate::downstream::private_api::{
-        ActionLookup, ProviderId, PRIVATE_ACTIONS, STANDARD_OB11_ACTIONS, is_known_private,
-        lookup,
+        ActionLookup, PRIVATE_ACTIONS, ProviderId, STANDARD_OB11_ACTIONS, is_known_private, lookup,
     };
 }
 
@@ -68,12 +67,10 @@ pub mod private_api {
 pub const UNSUPPORTED_ACTION_RETCODE: i64 = 1404;
 
 // Satori⇄OneBot 双向翻译（完整版，从宿主 satori/translate.rs + element.rs 下沉）
-pub use satori_translate::{translate_event, translate_action, CHANNEL_DIRECT};
+pub use satori_translate::{CHANNEL_DIRECT, translate_action, translate_event};
 
 // 共享工具集（escape_cq / constant_time_eq / check_inbound_token / jitter 等）
-pub use shared::{
-    check_inbound_token, constant_time_eq, escape_cq, jitter, next_request_id,
-};
+pub use shared::{check_inbound_token, constant_time_eq, escape_cq, jitter, next_request_id};
 
 /// 链路级错误码。
 ///

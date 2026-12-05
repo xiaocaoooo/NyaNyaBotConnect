@@ -52,34 +52,79 @@ pub enum ProviderId {
 /// 这些在 NapCat/LLBot 都实现了，当作标准而非私有可能引起误拦。
 pub const STANDARD_OB11_ACTIONS: &[&str] = &[
     // 消息
-    "send_msg", "send_private_msg", "send_group_msg", "delete_msg", "get_msg", "get_forward_msg",
+    "send_msg",
+    "send_private_msg",
+    "send_group_msg",
+    "delete_msg",
+    "get_msg",
+    "get_forward_msg",
     "send_forward_msg",
     // 好友
-    "send_like", "set_friend_add_request",
+    "send_like",
+    "set_friend_add_request",
     // 群管理
-    "set_group_kick", "set_group_ban", "set_group_anonymous_ban", "set_group_whole_ban",
-    "set_group_admin", "set_group_anonymous", "set_group_card", "set_group_name",
-    "set_group_leave", "set_group_special_title", "set_group_add_request",
+    "set_group_kick",
+    "set_group_ban",
+    "set_group_anonymous_ban",
+    "set_group_whole_ban",
+    "set_group_admin",
+    "set_group_anonymous",
+    "set_group_card",
+    "set_group_name",
+    "set_group_leave",
+    "set_group_special_title",
+    "set_group_add_request",
     // 查询
-    "get_login_info", "get_stranger_info", "get_friend_list", "get_group_info", "get_group_list",
-    "get_group_member_info", "get_group_member_list", "get_group_honor_info",
+    "get_login_info",
+    "get_stranger_info",
+    "get_friend_list",
+    "get_group_info",
+    "get_group_list",
+    "get_group_member_info",
+    "get_group_member_list",
+    "get_group_honor_info",
     // 凭据与资源
-    "get_cookies", "get_csrf_token", "get_record", "get_image", "can_send_image", "can_send_record",
+    "get_cookies",
+    "get_csrf_token",
+    "get_record",
+    "get_image",
+    "can_send_image",
+    "can_send_record",
     // 系统
-    "get_status", "get_version_info", "set_restart", "clean_cache",
+    "get_status",
+    "get_version_info",
+    "set_restart",
+    "clean_cache",
     // 快速操作
     ".handle_quick_operation",
     // 文件扩展
-    "upload_group_file", "get_group_file_system_info", "get_group_root_files",
-    "get_group_files_by_folder", "create_group_file_folder", "delete_group_file",
-    "delete_group_folder", "move_group_file", "rename_group_file", "trans_group_file",
+    "upload_group_file",
+    "get_group_file_system_info",
+    "get_group_root_files",
+    "get_group_files_by_folder",
+    "create_group_file_folder",
+    "delete_group_file",
+    "delete_group_folder",
+    "move_group_file",
+    "rename_group_file",
+    "trans_group_file",
     "upload_private_file",
     // go-cqhttp 生态事实标准（两家都实现，不算私有）
-    "get_group_system_msg", "get_group_msg_history", "get_friend_msg_history",
-    "get_model_show", "set_model_show", "_get_model_show", "_set_model_show",
-    ".get_word_slices", "ocr_image", ".ocr_image", "download_file",
-    "get_online_clients", "check_url_safely",
-    "get_group_at_all_remain", "get_recent_contact",
+    "get_group_system_msg",
+    "get_group_msg_history",
+    "get_friend_msg_history",
+    "get_model_show",
+    "set_model_show",
+    "_get_model_show",
+    "_set_model_show",
+    ".get_word_slices",
+    "ocr_image",
+    ".ocr_image",
+    "download_file",
+    "get_online_clients",
+    "check_url_safely",
+    "get_group_at_all_remain",
+    "get_recent_contact",
 ];
 
 /// 每个私有动作的归属表：动作名 → 实现它（且有据可查）的平台。
@@ -292,10 +337,23 @@ mod tests {
 
     #[test]
     fn standard_actions_recognized() {
-        for a in ["send_group_msg","get_group_list","get_version_info","set_group_ban",
-                  "upload_group_file",".handle_quick_operation","get_group_msg_history",
-                  "ocr_image","download_file","get_recent_contact"] {
-            assert_eq!(lookup(ProviderId::PicoOnebot, a), ActionLookup::Standard, "{a}");
+        for a in [
+            "send_group_msg",
+            "get_group_list",
+            "get_version_info",
+            "set_group_ban",
+            "upload_group_file",
+            ".handle_quick_operation",
+            "get_group_msg_history",
+            "ocr_image",
+            "download_file",
+            "get_recent_contact",
+        ] {
+            assert_eq!(
+                lookup(ProviderId::PicoOnebot, a),
+                ActionLookup::Standard,
+                "{a}"
+            );
         }
     }
 
@@ -349,35 +407,82 @@ mod tests {
     #[test]
     fn llbot_semantic_exclusives_are_llbot_only() {
         // LLBot 语义独占：NapCat 无对应动作
-        for a in ["upload_flash_file","download_flash_file","create_group_album",
-                  "send_pb_packet","record_convert_text","set_group_avatar"] {
-            assert_eq!(lookup(ProviderId::LuckyLillia, a), ActionLookup::PrivateSupported, "{a}");
-            assert_eq!(lookup(ProviderId::NapCat, a), ActionLookup::PrivateUnsupported,
-                "{a} 是 LLBot 语义独占，NapCat 无对应");
+        for a in [
+            "upload_flash_file",
+            "download_flash_file",
+            "create_group_album",
+            "send_pb_packet",
+            "record_convert_text",
+            "set_group_avatar",
+        ] {
+            assert_eq!(
+                lookup(ProviderId::LuckyLillia, a),
+                ActionLookup::PrivateSupported,
+                "{a}"
+            );
+            assert_eq!(
+                lookup(ProviderId::NapCat, a),
+                ActionLookup::PrivateUnsupported,
+                "{a} 是 LLBot 语义独占，NapCat 无对应"
+            );
         }
     }
 
     #[test]
     fn shared_actions_support_both_major_platforms() {
         // 双家共有核心集
-        for a in ["group_poke","send_poke","set_msg_emoji_like","get_essence_msg_list",
-                  "set_essence_msg","get_file","get_rkey","send_group_ai_record",
-                  "set_input_status","get_profile_like"] {
-            assert_eq!(lookup(ProviderId::NapCat, a), ActionLookup::PrivateSupported, "{a} NC");
-            assert_eq!(lookup(ProviderId::LuckyLillia, a), ActionLookup::PrivateSupported, "{a} LL");
-            assert_eq!(lookup(ProviderId::PicoOnebot, a), ActionLookup::PrivateUnsupported,
-                "{a} PicoOnebot 无私有能力");
+        for a in [
+            "group_poke",
+            "send_poke",
+            "set_msg_emoji_like",
+            "get_essence_msg_list",
+            "set_essence_msg",
+            "get_file",
+            "get_rkey",
+            "send_group_ai_record",
+            "set_input_status",
+            "get_profile_like",
+        ] {
+            assert_eq!(
+                lookup(ProviderId::NapCat, a),
+                ActionLookup::PrivateSupported,
+                "{a} NC"
+            );
+            assert_eq!(
+                lookup(ProviderId::LuckyLillia, a),
+                ActionLookup::PrivateSupported,
+                "{a} LL"
+            );
+            assert_eq!(
+                lookup(ProviderId::PicoOnebot, a),
+                ActionLookup::PrivateUnsupported,
+                "{a} PicoOnebot 无私有能力"
+            );
         }
     }
 
     #[test]
     fn qzone_family_is_napcat_exclusive() {
         // Qzone 全家桶是 NapCat 独有
-        for a in ["comment_qzone","like_qzone","get_qzone_feeds","set_qzone_profile",
-                  "send_qzone_msg","get_qzone_public_feeds","reply_qzone_public_feed"] {
-            assert_eq!(lookup(ProviderId::NapCat, a), ActionLookup::PrivateSupported, "{a}");
-            assert_eq!(lookup(ProviderId::LuckyLillia, a), ActionLookup::PrivateUnsupported,
-                "{a} 是 NapCat Qzone 系，LLBot 无");
+        for a in [
+            "comment_qzone",
+            "like_qzone",
+            "get_qzone_feeds",
+            "set_qzone_profile",
+            "send_qzone_msg",
+            "get_qzone_public_feeds",
+            "reply_qzone_public_feed",
+        ] {
+            assert_eq!(
+                lookup(ProviderId::NapCat, a),
+                ActionLookup::PrivateSupported,
+                "{a}"
+            );
+            assert_eq!(
+                lookup(ProviderId::LuckyLillia, a),
+                ActionLookup::PrivateUnsupported,
+                "{a} 是 NapCat Qzone 系，LLBot 无"
+            );
         }
     }
 
@@ -406,9 +511,18 @@ mod tests {
 
     #[test]
     fn unlisted_actions_return_unknown_for_every_platform() {
-        for a in ["totally_bogus","my_custom_widget","unknown_future_action","send_private_record"] {
-            for p in [ProviderId::NapCat, ProviderId::LuckyLillia,
-                      ProviderId::SnowLuma, ProviderId::PicoOnebot] {
+        for a in [
+            "totally_bogus",
+            "my_custom_widget",
+            "unknown_future_action",
+            "send_private_record",
+        ] {
+            for p in [
+                ProviderId::NapCat,
+                ProviderId::LuckyLillia,
+                ProviderId::SnowLuma,
+                ProviderId::PicoOnebot,
+            ] {
                 assert_eq!(lookup(p, a), ActionLookup::Unknown, "{a} on {p:?}");
             }
         }
@@ -428,11 +542,15 @@ mod tests {
 
     #[test]
     fn tables_are_sufficiently_populated() {
-        assert!(STANDARD_OB11_ACTIONS.len() >= 55,
+        assert!(
+            STANDARD_OB11_ACTIONS.len() >= 55,
             "标准动作全集应 ≥55 项（含 go-cqhttp 事实标准），实际 {}",
-            STANDARD_OB11_ACTIONS.len());
-        assert!(PRIVATE_ACTIONS.len() >= 150,
+            STANDARD_OB11_ACTIONS.len()
+        );
+        assert!(
+            PRIVATE_ACTIONS.len() >= 150,
             "私有归属表应 ≥150 项（双35+NC独99+LL独23=157），实际 {}",
-            PRIVATE_ACTIONS.len());
+            PRIVATE_ACTIONS.len()
+        );
     }
 }

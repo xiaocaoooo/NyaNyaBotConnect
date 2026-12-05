@@ -81,13 +81,13 @@ pub trait Downstream: Send + Sync {
 
 pub mod milky;
 pub mod onebot;
+pub mod onebot_multi;
 pub mod private_api;
 pub mod provider;
-pub mod onebot_multi;
 pub mod satori;
 
 pub use milky::MilkyDownstream;
 pub use onebot::OneBotDownstream;
-pub use provider::{ImProvider, ProviderQuirks, detect_provider, provider_from_version_info};
 pub use onebot_multi::{OneBotMulti, OneBotMultiConfig};
+pub use provider::{ImProvider, ProviderQuirks, detect_provider, provider_from_version_info};
 pub use satori::SatoriDownstream;

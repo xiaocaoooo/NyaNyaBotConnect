@@ -114,10 +114,7 @@ impl OneBotMulti {
 
     // ---------- 反向 WS 服务端 ----------
 
-    fn spawn_reverse_ws(
-        self: Arc<Self>,
-        sink: EventSink,
-    ) -> Result<tokio::task::JoinHandle<()>> {
+    fn spawn_reverse_ws(self: Arc<Self>, sink: EventSink) -> Result<tokio::task::JoinHandle<()>> {
         let addr: std::net::SocketAddr = self
             .cfg
             .reverse_ws_listen
@@ -202,7 +199,10 @@ impl OneBotMulti {
 
         let echo = crate::shared::next_request_id();
         let (resp_tx, resp_rx) = oneshot::channel();
-        pending.lock().expect("pending mutex").insert(echo.clone(), resp_tx);
+        pending
+            .lock()
+            .expect("pending mutex")
+            .insert(echo.clone(), resp_tx);
 
         let req = json!({
             "action": action,
@@ -231,7 +231,11 @@ impl OneBotMulti {
         let hostport = base
             .strip_prefix("http://")
             .context("onebot http_api: 仅支持明文 http://（TLS 交给反代）")?;
-        let body = if params.is_null() { "{}".to_string() } else { params.to_string() };
+        let body = if params.is_null() {
+            "{}".to_string()
+        } else {
+            params.to_string()
+        };
 
         let mut auth = String::new();
         if !self.cfg.access_token.is_empty() {
@@ -258,7 +262,6 @@ impl OneBotMulti {
 
         parse_http_json(&raw)
     }
-
 
     /// 惰性探测提供者：只在第一次有效调用时执行一次。
     ///
@@ -366,10 +369,7 @@ struct RevState {
     sink: EventSink,
 }
 
-async fn reverse_upgrade(
-    ws: WebSocketUpgrade,
-    State(state): State<Arc<RevState>>,
-) -> Response {
+async fn reverse_upgrade(ws: WebSocketUpgrade, State(state): State<Arc<RevState>>) -> Response {
     ws.on_upgrade(move |socket| async move {
         if let Err(err) = handle_reverse(socket, state).await {
             warn!(error = %err, "onebot reverse_ws: 连接结束");
@@ -459,7 +459,10 @@ async fn webhook_receive(
     headers: HeaderMap,
     body: Bytes,
 ) -> Response {
-    if !state.token.is_empty() && crate::shared::check_inbound_token(&state.token, &headers, q.access_token.as_deref()).is_err() {
+    if !state.token.is_empty()
+        && crate::shared::check_inbound_token(&state.token, &headers, q.access_token.as_deref())
+            .is_err()
+    {
         return (StatusCode::UNAUTHORIZED, "unauthorized").into_response();
     }
     let Ok(event) = serde_json::from_slice::<Value>(&body) else {
@@ -477,9 +480,15 @@ fn parse_http_json(raw: &[u8]) -> Result<Value> {
         .context("onebot http_api: 响应格式错误")?;
     let head = String::from_utf8_lossy(&raw[..sep]);
     let body = &raw[sep + 4..];
-    let status: u16 = head.split_whitespace().nth(1).and_then(|s| s.parse().ok()).unwrap_or(0);
+    let status: u16 = head
+        .split_whitespace()
+        .nth(1)
+        .and_then(|s| s.parse().ok())
+        .unwrap_or(0);
     if status != 200 {
-        return Ok(json!({"status":"failed","retcode":-(status as i64),"msg":format!("HTTP {status}")}));
+        return Ok(
+            json!({"status":"failed","retcode":-(status as i64),"msg":format!("HTTP {status}")}),
+        );
     }
     serde_json::from_slice::<Value>(body).context("onebot http_api: 响应非 JSON")
 }
@@ -532,11 +541,16 @@ mod tests {
 
     #[test]
     fn ids_unique() {
-        assert_ne!(crate::shared::next_request_id(), crate::shared::next_request_id());
+        assert_ne!(
+            crate::shared::next_request_id(),
+            crate::shared::next_request_id()
+        );
     }
 
     async fn free_port() -> u16 {
-        let l = tokio::net::TcpListener::bind("127.0.0.1:0").await.expect("bind");
+        let l = tokio::net::TcpListener::bind("127.0.0.1:0")
+            .await
+            .expect("bind");
         l.local_addr().expect("addr").port()
     }
 
@@ -572,9 +586,11 @@ mod tests {
             "group_id":42,"user_id":7,
             "raw_message":"[CQ:at,qq=10001] reverse ws","real_seq":31
         });
-        ws.send(tokio_tungstenite::tungstenite::Message::Text(ev.to_string().into()))
-            .await
-            .expect("send event");
+        ws.send(tokio_tungstenite::tungstenite::Message::Text(
+            ev.to_string().into(),
+        ))
+        .await
+        .expect("send event");
 
         let got = tokio::time::timeout(std::time::Duration::from_secs(3), ev_rx.recv())
             .await
@@ -602,7 +618,10 @@ mod tests {
                 .expect("request timeout")
                 .expect("stream ended")
                 .expect("ws error");
-            let text = match frame { tokio_tungstenite::tungstenite::Message::Text(t) => t, other => panic!("{other:?}") };
+            let text = match frame {
+                tokio_tungstenite::tungstenite::Message::Text(t) => t,
+                other => panic!("{other:?}"),
+            };
             let req: Value = serde_json::from_str(&text).expect("json");
             let echo = req["echo"].clone();
             assert!(echo.is_string(), "echo must be present");
@@ -611,13 +630,21 @@ mod tests {
                     ws.send(tokio_tungstenite::tungstenite::Message::Text(
                         json!({"status":"ok","retcode":0,
                                "data":{"app_name":"TestImpl","protocol_version":"v11"},
-                               "echo":echo}).to_string().into(),
-                    )).await.expect("probe reply");
+                               "echo":echo})
+                        .to_string()
+                        .into(),
+                    ))
+                    .await
+                    .expect("probe reply");
                 }
                 Some("get_status") => {
                     ws.send(tokio_tungstenite::tungstenite::Message::Text(
-                        json!({"status":"ok","retcode":0,"data":{"online":true},"echo":echo}).to_string().into(),
-                    )).await.expect("send reply");
+                        json!({"status":"ok","retcode":0,"data":{"online":true},"echo":echo})
+                            .to_string()
+                            .into(),
+                    ))
+                    .await
+                    .expect("send reply");
                     online = true;
                     break;
                 }
@@ -701,8 +728,14 @@ mod tests {
 
         // 收到首个请求必是 get_version_info（探测），回 PicoOnebot 身份
         let req = tokio::time::timeout(std::time::Duration::from_secs(5), ws.next())
-            .await.expect("detect timeout").expect("stream").expect("ws");
-        let text = match req { WsMsg::Text(t) => t, other => panic!("unexpected {other:?}") };
+            .await
+            .expect("detect timeout")
+            .expect("stream")
+            .expect("ws");
+        let text = match req {
+            WsMsg::Text(t) => t,
+            other => panic!("unexpected {other:?}"),
+        };
         let v: Value = serde_json::from_str(&text).unwrap();
         assert_eq!(v["action"], json!("get_version_info"), "首次调用应触发探测");
         let echo = v["echo"].clone();
@@ -725,22 +758,41 @@ mod tests {
             }
             got
         };
-        assert_eq!(detected, crate::downstream::provider::ImProvider::PicoOnebot,
-            "应识别为 PicoOnebot");
+        assert_eq!(
+            detected,
+            crate::downstream::provider::ImProvider::PicoOnebot,
+            "应识别为 PicoOnebot"
+        );
 
         // trigger 的 get_login_info 在探测完成后会被发出，
         // 必须先消费并应答它，否则它会占住流导致后续超时。
         {
             let frame = tokio::time::timeout(std::time::Duration::from_secs(5), ws.next())
-                .await.expect("trigger req").expect("stream").expect("ws");
-            let t = match frame { WsMsg::Text(t) => t, o => panic!("{o:?}") };
+                .await
+                .expect("trigger req")
+                .expect("stream")
+                .expect("ws");
+            let t = match frame {
+                WsMsg::Text(t) => t,
+                o => panic!("{o:?}"),
+            };
             let v: Value = serde_json::from_str(&t).unwrap();
-            assert_eq!(v["action"], json!("get_login_info"), "探测后应紧跟 trigger 的请求");
+            assert_eq!(
+                v["action"],
+                json!("get_login_info"),
+                "探测后应紧跟 trigger 的请求"
+            );
             let echo = v["echo"].clone();
-            ws.send(WsMsg::Text(json!({
-                "status": "ok", "retcode": 0,
-                "data": { "user_id": 10001 }, "echo": echo
-            }).to_string().into())).await.unwrap();
+            ws.send(WsMsg::Text(
+                json!({
+                    "status": "ok", "retcode": 0,
+                    "data": { "user_id": 10001 }, "echo": echo
+                })
+                .to_string()
+                .into(),
+            ))
+            .await
+            .unwrap();
         }
 
         // group_poke：PicoOnebot 不支持 → 本地拦截（协议端不应收到任何包）
@@ -755,16 +807,31 @@ mod tests {
             async move { m.call(0, "get_login_info", Value::Null).await }
         });
         let req = tokio::time::timeout(std::time::Duration::from_secs(5), ws.next())
-            .await.expect("req timeout").expect("stream").expect("ws");
-        let text = match req { WsMsg::Text(t) => t, other => panic!("unexpected {other:?}") };
+            .await
+            .expect("req timeout")
+            .expect("stream")
+            .expect("ws");
+        let text = match req {
+            WsMsg::Text(t) => t,
+            other => panic!("unexpected {other:?}"),
+        };
         let v: Value = serde_json::from_str(&text).unwrap();
-        assert_eq!(v["action"], json!("get_login_info"),
-            "拦截的动作不应发到协议端；接下来收到的必须是基础动作");
+        assert_eq!(
+            v["action"],
+            json!("get_login_info"),
+            "拦截的动作不应发到协议端；接下来收到的必须是基础动作"
+        );
         let echo = v["echo"].clone();
-        ws.send(WsMsg::Text(json!({
-            "status": "ok", "retcode": 0,
-            "data": { "user_id": 10001 }, "echo": echo
-        }).to_string().into())).await.unwrap();
+        ws.send(WsMsg::Text(
+            json!({
+                "status": "ok", "retcode": 0,
+                "data": { "user_id": 10001 }, "echo": echo
+            })
+            .to_string()
+            .into(),
+        ))
+        .await
+        .unwrap();
         let resp = call.await.unwrap().expect("basic call");
         assert_eq!(resp["status"], json!("ok"));
 
@@ -822,19 +889,30 @@ mod tests {
             .expect("stream ended")
             .expect("ws error");
 
-            let text = match frame { WsMsg::Text(t) => t, other => panic!("{other:?}") };
+            let text = match frame {
+                WsMsg::Text(t) => t,
+                other => panic!("{other:?}"),
+            };
             let req: Value = serde_json::from_str(&text).expect("json");
             let echo = req["echo"].clone();
             match req["action"].as_str() {
                 Some("get_version_info") => {
                     b.send(WsMsg::Text(
-                        json!({"status":"ok","retcode":0,"data":{"app_name":"X"},"echo":echo}).to_string().into(),
-                    )).await.expect("probe reply");
+                        json!({"status":"ok","retcode":0,"data":{"app_name":"X"},"echo":echo})
+                            .to_string()
+                            .into(),
+                    ))
+                    .await
+                    .expect("probe reply");
                 }
                 _ => {
                     b.send(WsMsg::Text(
-                        json!({"status":"ok","retcode":0,"data":{},"echo":echo}).to_string().into(),
-                    )).await.expect("reply");
+                        json!({"status":"ok","retcode":0,"data":{},"echo":echo})
+                            .to_string()
+                            .into(),
+                    ))
+                    .await
+                    .expect("reply");
                     answered = true;
                     break;
                 }

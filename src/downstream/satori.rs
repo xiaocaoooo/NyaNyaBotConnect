@@ -145,7 +145,9 @@ impl SatoriDownstream {
                 // 必须翻译成 OneBot 形状：上游只认 OneBot，且 `raw_message`（CQ 码）
                 // 是 `query` 插件命令匹配的硬依赖。未识别的类型明确丢弃，
                 // 不向上游伪造语义错误的事件。
-                if let Some(onebot) = crate::satori_translate::translate_event(body, self.settings_self_id()) {
+                if let Some(onebot) =
+                    crate::satori_translate::translate_event(body, self.settings_self_id())
+                {
                     if let Some(id) = onebot.get("self_id").and_then(Value::as_i64) {
                         *self.self_id.lock().expect("self_id mutex") = Some(id);
                     }
@@ -187,7 +189,10 @@ impl SatoriDownstream {
             let mut stream = tokio::net::TcpStream::connect(hostport)
                 .await
                 .with_context(|| format!("satori: connect {hostport}"))?;
-            stream.write_all(req.as_bytes()).await.context("satori: write")?;
+            stream
+                .write_all(req.as_bytes())
+                .await
+                .context("satori: write")?;
             let mut buf = Vec::new();
             stream.read_to_end(&mut buf).await.context("satori: read")?;
             Ok::<Vec<u8>, anyhow::Error>(buf)

@@ -178,7 +178,11 @@ fn fill_message(out: &mut Map<String, Value>, obj: &Map<String, Value>, self_id:
     let user = message
         .and_then(|m| pick(m, "user"))
         .or_else(|| pick(obj, "user"))
-        .or_else(|| message.and_then(|m| pick(m, "member")).and_then(|mem| pick(mem, "user")))
+        .or_else(|| {
+            message
+                .and_then(|m| pick(m, "member"))
+                .and_then(|mem| pick(mem, "user"))
+        })
         .or_else(|| pick(obj, "member").and_then(|mem| pick(mem, "user")));
     let member = message
         .and_then(|m| pick(m, "member"))
@@ -194,7 +198,13 @@ fn fill_message(out: &mut Map<String, Value>, obj: &Map<String, Value>, self_id:
     let user_id = user
         .and_then(|u| u.get("id"))
         .and_then(id_i64)
-        .or_else(|| if direct { channel_id.as_deref().map(id_from_str) } else { None })
+        .or_else(|| {
+            if direct {
+                channel_id.as_deref().map(id_from_str)
+            } else {
+                None
+            }
+        })
         .unwrap_or(0);
 
     let message_id_value = message
@@ -208,14 +218,27 @@ fn fill_message(out: &mut Map<String, Value>, obj: &Map<String, Value>, self_id:
     let segments = elements_to_segments(&elements);
     let raw_message = segments_to_cq(&segments);
 
-    out.insert("message_type".into(), json!(if direct { "private" } else { "group" }));
-    out.insert("sub_type".into(), json!(if direct { "friend" } else { "normal" }));
+    out.insert(
+        "message_type".into(),
+        json!(if direct { "private" } else { "group" }),
+    );
+    out.insert(
+        "sub_type".into(),
+        json!(if direct { "friend" } else { "normal" }),
+    );
     out.insert("user_id".into(), json!(user_id));
     if !direct {
         out.insert("group_id".into(), json!(group_id.unwrap_or(0)));
     }
     if let Some(guild) = guild {
-        out.insert("guild_id".into(), guild.get("id").map(js_string).map(Value::String).unwrap_or(Value::Null));
+        out.insert(
+            "guild_id".into(),
+            guild
+                .get("id")
+                .map(js_string)
+                .map(Value::String)
+                .unwrap_or(Value::Null),
+        );
     }
     if let Some(channel_id) = &channel_id {
         out.insert("channel_id_str".into(), json!(channel_id));
@@ -344,7 +367,10 @@ fn fill_message_deleted(out: &mut Map<String, Value>, obj: &Map<String, Value>) 
     if !message_id_text.is_empty() {
         out.insert("message_id_str".into(), json!(message_id_text));
     }
-    if let Some(operator) = pick(obj, "operator").and_then(|o| o.get("id")).and_then(id_i64) {
+    if let Some(operator) = pick(obj, "operator")
+        .and_then(|o| o.get("id"))
+        .and_then(id_i64)
+    {
         out.insert("operator_id".into(), json!(operator));
         out.insert("user_id".into(), json!(operator));
     } else if let Some(user) = pick(obj, "user").and_then(|u| u.get("id")).and_then(id_i64) {
@@ -372,7 +398,10 @@ fn fill_reaction(out: &mut Map<String, Value>, obj: &Map<String, Value>) {
         .or_else(|| emoji.and_then(|e| e.get("name")).map(js_string))
         .unwrap_or_default();
     out.insert("emoji_id".into(), json!(emoji_id));
-    out.insert("likes".into(), json!([{ "emoji_id": emoji_id, "count": 1 }]));
+    out.insert(
+        "likes".into(),
+        json!([{ "emoji_id": emoji_id, "count": 1 }]),
+    );
 }
 
 /// 成员进出（`guild-member-added` / `guild-member-removed` / `guild-added` /
@@ -399,7 +428,11 @@ fn fill_group_change(
         out.insert("notice_type".into(), json!("group_increase"));
         out.insert(
             "sub_type".into(),
-            json!(if operator_present { "approve" } else { "invite" }),
+            json!(if operator_present {
+                "approve"
+            } else {
+                "invite"
+            }),
         );
     }
     if bot_level {
@@ -409,7 +442,8 @@ fn fill_group_change(
 
 /// 填充 notice/request 的公共作用域字段（`user_id` / `group_id` / `operator_id`）。
 fn fill_notice_scope(out: &mut Map<String, Value>, obj: &Map<String, Value>) {
-    let channel = pick(obj, "channel").or_else(|| pick(obj, "message").and_then(|m| pick(m, "channel")));
+    let channel =
+        pick(obj, "channel").or_else(|| pick(obj, "message").and_then(|m| pick(m, "channel")));
     let channel_type = channel
         .and_then(|c| c.get("type"))
         .and_then(channel_type_number)
@@ -424,19 +458,24 @@ fn fill_notice_scope(out: &mut Map<String, Value>, obj: &Map<String, Value>) {
     if let Some(channel_id) = &channel_id {
         out.insert("channel_id_str".into(), json!(channel_id));
     }
-    let fallback_user = pick(obj, "user")
-        .and_then(|u| u.get("id"))
-        .and_then(id_i64);
+    let fallback_user = pick(obj, "user").and_then(|u| u.get("id")).and_then(id_i64);
     if let (false, Some(user_id)) = (out.contains_key("user_id"), fallback_user) {
         out.insert("user_id".into(), json!(user_id));
     }
-    if let Some(operator_id) = pick(obj, "operator").and_then(|o| o.get("id")).and_then(id_i64) {
+    if let Some(operator_id) = pick(obj, "operator")
+        .and_then(|o| o.get("id"))
+        .and_then(id_i64)
+    {
         out.insert("operator_id".into(), json!(operator_id));
     }
     if let Some(guild) = pick(obj, "guild") {
         out.insert(
             "guild_id".into(),
-            guild.get("id").map(js_string).map(Value::String).unwrap_or(Value::Null),
+            guild
+                .get("id")
+                .map(js_string)
+                .map(Value::String)
+                .unwrap_or(Value::Null),
         );
     }
 }
@@ -446,7 +485,11 @@ fn request_comment(obj: &Map<String, Value>) -> String {
         .and_then(|m| m.get("content"))
         .and_then(Value::as_str)
         .map(str::to_string)
-        .or_else(|| obj.get("comment").and_then(Value::as_str).map(str::to_string))
+        .or_else(|| {
+            obj.get("comment")
+                .and_then(Value::as_str)
+                .map(str::to_string)
+        })
         .unwrap_or_default()
 }
 
@@ -687,9 +730,16 @@ pub fn segments_to_elements(segments: &[Value]) -> (Vec<Element>, Vec<String>) {
 
 fn segment_to_element(segment: &Value) -> (Option<Element>, Vec<String>) {
     let mut warnings = Vec::new();
-    let segment_type = segment.get("type").and_then(Value::as_str).unwrap_or_default();
+    let segment_type = segment
+        .get("type")
+        .and_then(Value::as_str)
+        .unwrap_or_default();
     let data = segment.get("data").and_then(Value::as_object);
-    let field = |key: &str| data.and_then(|d| d.get(key)).map(js_string).filter(|v| !v.is_empty());
+    let field = |key: &str| {
+        data.and_then(|d| d.get(key))
+            .map(js_string)
+            .filter(|v| !v.is_empty())
+    };
 
     let element = match segment_type {
         "text" => Some(Element::text(field("text").unwrap_or_default())),
@@ -730,7 +780,9 @@ fn segment_to_element(segment: &Value) -> (Option<Element>, Vec<String>) {
             Some(Element::text(raw))
         }
         "node" | "forward" => {
-            warnings.push(format!("segment '{segment_type}' dropped: satori has no forward message"));
+            warnings.push(format!(
+                "segment '{segment_type}' dropped: satori has no forward message"
+            ));
             None
         }
         other => {
@@ -751,7 +803,13 @@ pub fn elements_to_segments(elements: &[Element]) -> Vec<Value> {
 }
 
 fn push_segments(element: &Element, out: &mut Vec<Value>) {
-    let attr = |key: &str| element.attrs.get(key).map(String::as_str).unwrap_or_default();
+    let attr = |key: &str| {
+        element
+            .attrs
+            .get(key)
+            .map(String::as_str)
+            .unwrap_or_default()
+    };
     match element.r#type.as_str() {
         "text" => out.push(json!({"type": "text", "data": {"text": attr("content")}})),
         "at" => {
@@ -787,10 +845,16 @@ fn push_segments(element: &Element, out: &mut Vec<Value>) {
 pub fn segments_to_cq(segments: &[Value]) -> String {
     let mut out = String::new();
     for segment in segments {
-        let segment_type = segment.get("type").and_then(Value::as_str).unwrap_or_default();
+        let segment_type = segment
+            .get("type")
+            .and_then(Value::as_str)
+            .unwrap_or_default();
         let data = segment.get("data").and_then(Value::as_object);
         if segment_type == "text" {
-            let text = data.and_then(|d| d.get("text")).map(js_string).unwrap_or_default();
+            let text = data
+                .and_then(|d| d.get("text"))
+                .map(js_string)
+                .unwrap_or_default();
             out.push_str(&escape_cq(&text));
             continue;
         }
@@ -902,9 +966,11 @@ fn pick<'a>(obj: &'a Map<String, Value>, key: &str) -> Option<&'a Map<String, Va
 }
 
 pub fn channel_type_number(value: &Value) -> Option<i64> {
-    value
-        .as_i64()
-        .or_else(|| value.as_str().and_then(|text| text.trim().parse::<i64>().ok()))
+    value.as_i64().or_else(|| {
+        value
+            .as_str()
+            .and_then(|text| text.trim().parse::<i64>().ok())
+    })
 }
 
 fn now_millis() -> i64 {
@@ -927,7 +993,9 @@ pub fn js_string(value: &Value) -> String {
 
 fn id_i64(value: &Value) -> Option<i64> {
     match value {
-        Value::Number(number) => number.as_i64().or_else(|| number.as_u64().map(|u| u as i64)),
+        Value::Number(number) => number
+            .as_i64()
+            .or_else(|| number.as_u64().map(|u| u as i64)),
         Value::String(text) => {
             let text = text.trim();
             if text.is_empty() {
@@ -1158,11 +1226,9 @@ mod tests {
 
     #[test]
     fn send_private_msg_uses_user_id_placeholder() {
-        let (method, body) = translate_action(
-            "send_private_msg",
-            &json!({"user_id": 42, "message": "hi"}),
-        )
-        .expect("translate");
+        let (method, body) =
+            translate_action("send_private_msg", &json!({"user_id": 42, "message": "hi"}))
+                .expect("translate");
         assert_eq!(method, "message.create");
         assert_eq!(body["user_id"], "42");
         assert!(body.get("channel_id").is_none());
@@ -1200,18 +1266,34 @@ mod tests {
             ("delete_msg", json!({"message_id": 999}), "message.delete"),
             ("get_group_info", json!({"group_id": 7788}), "guild.get"),
             ("get_group_list", json!({}), "guild.list"),
-            ("get_group_member_info", json!({"group_id": 7788, "user_id": 42}), "guild.member.get"),
-            ("get_group_member_list", json!({"group_id": 7788}), "guild.member.list"),
+            (
+                "get_group_member_info",
+                json!({"group_id": 7788, "user_id": 42}),
+                "guild.member.get",
+            ),
+            (
+                "get_group_member_list",
+                json!({"group_id": 7788}),
+                "guild.member.list",
+            ),
             ("get_stranger_info", json!({"user_id": 42}), "user.get"),
             ("get_login_info", json!({}), "login.get"),
             ("get_friend_list", json!({}), "friend.list"),
-            ("set_msg_emoji_like", json!({"message_id": 999, "emoji_id": "128077"}), "reaction.create"),
+            (
+                "set_msg_emoji_like",
+                json!({"message_id": 999, "emoji_id": "128077"}),
+                "reaction.create",
+            ),
         ];
         for (action, params, expected) in cases {
             let (method, _) = translate_action(action, &params).expect(action);
             assert_eq!(method, expected, "for {action}");
         }
-        let (_, body) = translate_action("get_group_member_info", &json!({"group_id": 7788, "user_id": 42})).unwrap();
+        let (_, body) = translate_action(
+            "get_group_member_info",
+            &json!({"group_id": 7788, "user_id": 42}),
+        )
+        .unwrap();
         assert_eq!(body["guild_id"], "7788");
         assert_eq!(body["user_id"], "42");
     }
@@ -1234,7 +1316,10 @@ mod tests {
 
         // @全体
         assert_eq!(elements[1].r#type, "at");
-        assert_eq!(elements[1].attrs.get("type").map(String::as_str), Some("all"));
+        assert_eq!(
+            elements[1].attrs.get("type").map(String::as_str),
+            Some("all")
+        );
         // face 降级为文本
         assert_eq!(elements[7].as_text(), Some("[face:14]"));
 
@@ -1250,8 +1335,11 @@ mod tests {
 
     #[test]
     fn forward_segment_is_dropped_with_warning() {
-        let (elements, warnings) =
-            segments_to_elements(json!([{"type": "node", "data": {"content": "x"}}]).as_array().unwrap());
+        let (elements, warnings) = segments_to_elements(
+            json!([{"type": "node", "data": {"content": "x"}}])
+                .as_array()
+                .unwrap(),
+        );
         assert!(elements.is_empty());
         assert!(warnings.iter().any(|w| w.contains("forward")));
     }
@@ -1264,7 +1352,10 @@ mod tests {
             {"type": "image", "data": {"file": "https://x/y.png"}}
         ]);
         let cq = segments_to_cq(segments.as_array().unwrap());
-        assert_eq!(cq, "a&#44;b&#91;c&#93;&amp;d[CQ:at,qq=42][CQ:image,file=https://x/y.png]");
+        assert_eq!(
+            cq,
+            "a&#44;b&#91;c&#93;&amp;d[CQ:at,qq=42][CQ:image,file=https://x/y.png]"
+        );
         let back = cq_to_segments(&cq);
         assert_eq!(back[0]["data"]["text"], "a,b[c]&d");
         assert_eq!(back[1]["data"]["qq"], "42");
