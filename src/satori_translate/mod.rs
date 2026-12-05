@@ -235,7 +235,7 @@ fn fill_message(out: &mut Map<String, Value>, obj: &Map<String, Value>, self_id:
     out.insert("to_me".into(), json!(mentions_self(&elements, self_id)));
 }
 
-pub(super) fn extract_elements(message: &Map<String, Value>) -> Vec<Element> {
+pub fn extract_elements(message: &Map<String, Value>) -> Vec<Element> {
     // `elements` 优先；只有它缺失或为空时才回落到 `content` 字符串语法。
     if let Some(raw_elements) = message
         .get("elements")
@@ -253,7 +253,7 @@ pub(super) fn extract_elements(message: &Map<String, Value>) -> Vec<Element> {
     Vec::new()
 }
 
-pub(super) fn sender_object(
+pub fn sender_object(
     user: Option<&Map<String, Value>>,
     member: Option<&Map<String, Value>>,
     user_id: i64,
@@ -309,7 +309,7 @@ fn member_role(member: &Map<String, Value>) -> String {
     }
 }
 
-pub(super) fn first_non_empty(candidates: &[&str]) -> String {
+pub fn first_non_empty(candidates: &[&str]) -> String {
     candidates
         .iter()
         .find(|candidate| !candidate.trim().is_empty())
@@ -901,7 +901,7 @@ fn pick<'a>(obj: &'a Map<String, Value>, key: &str) -> Option<&'a Map<String, Va
     obj.get(key).and_then(Value::as_object)
 }
 
-pub(super) fn channel_type_number(value: &Value) -> Option<i64> {
+pub fn channel_type_number(value: &Value) -> Option<i64> {
     value
         .as_i64()
         .or_else(|| value.as_str().and_then(|text| text.trim().parse::<i64>().ok()))
