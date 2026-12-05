@@ -79,6 +79,11 @@ impl SatoriDownstream {
         Ok(format!("ws://{rest}/v1/events"))
     }
 
+    /// 从 self_id 缓存读配置的 user_id（无则为 0）。
+    fn settings_self_id(&self) -> i64 {
+        self.self_id.lock().expect("self_id mutex").unwrap_or(0)
+    }
+
     /// 启动 WS 事件循环（含重连与鉴权包）。
     pub fn spawn(self: Arc<Self>, sink: EventSink) -> Result<tokio::task::JoinHandle<()>> {
         let ws_url = self.ws_url()?;
@@ -140,14 +145,11 @@ impl SatoriDownstream {
                 // 必须翻译成 OneBot 形状：上游只认 OneBot，且 `raw_message`（CQ 码）
                 // 是 `query` 插件命令匹配的硬依赖。未识别的类型明确丢弃，
                 // 不向上游伪造语义错误的事件。
-                if let Some(onebot) = super::satori_translate::event_to_onebot(body) {
+                if let Some(onebot) = crate::satori_translate::translate_event(body, self.settings_self_id()) {
                     if let Some(id) = onebot.get("self_id").and_then(Value::as_i64) {
                         *self.self_id.lock().expect("self_id mutex") = Some(id);
                     }
                     sink(onebot);
-                } else {
-                    let kind = body.get("type").and_then(|v| v.as_str()).unwrap_or("");
-                    debug!(kind, "satori downstream: 未识别的事件类型，已丢弃");
                 }
             }
         }

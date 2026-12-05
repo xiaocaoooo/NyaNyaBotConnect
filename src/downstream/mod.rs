@@ -85,7 +85,6 @@ pub mod private_api;
 pub mod provider;
 pub mod onebot_multi;
 pub mod satori;
-pub mod satori_translate;
 
 pub use milky::MilkyDownstream;
 pub use onebot::OneBotDownstream;
