@@ -83,7 +83,7 @@ impl OneBotDownstream {
             loop {
                 match self.connect_once(sink.clone()).await {
                     Ok(()) => backoff = start,
-                    Err(err) => warn!(error = %err, "onebot downstream: connect failed"),
+                    Err(err) => warn!(error = ?err, "onebot downstream: connect failed"),
                 }
                 self.clear_link();
                 let delay = crate::shared::jitter(backoff);
