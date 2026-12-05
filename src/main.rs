@@ -64,24 +64,49 @@ async fn main() -> Result<()> {
 }
 
 /// 按配置建立下游。
-fn build_downstream(
+async fn build_downstream(
     ds: &nyanyabot_connect::config::DownstreamConfig,
+    sink: nyanyabot_connect::downstream::EventSink,
 ) -> Result<Arc<dyn Downstream>> {
     match ds.kind.as_str() {
         "onebot" => {
-            if ds.url.trim().is_empty() {
-                anyhow::bail!("downstream.kind=onebot 需要配置 url");
+            // OneBot 有多种形态：若配置了 reverse_ws / http_api / http_webhook 任一项，
+            // 走多形态实现；否则走传统的正向 WS。
+            // 【历史缺陷】本函数曾只构造实例返回、由调用方再 new 一个去 spawn——
+            // 两个实例各有独立 self_id，bot identified 写进 spawn 那份，
+            // hello/watcher 读的却是 build 返回的那份，永远空表。
+            // 现在构造与 spawn 在同一处，全局唯一实例。
+            let multi = !ds.reverse_ws_listen.is_empty()
+                || !ds.http_api_base.is_empty()
+                || !ds.http_webhook_listen.is_empty();
+            if multi {
+                let d = Arc::new(OneBotMulti::new(OneBotMultiConfig {
+                    reverse_ws_listen: ds.reverse_ws_listen.clone(),
+                    http_api_base: ds.http_api_base.clone(),
+                    http_webhook_listen: ds.http_webhook_listen.clone(),
+                    access_token: ds.access_token.clone(),
+                }));
+                d.clone().spawn(sink).context("启动 onebot 多形态入站")?;
+                Ok(d)
+            } else {
+                if ds.url.trim().is_empty() {
+                    anyhow::bail!("downstream.kind=onebot 需要配置 url");
+                }
+                let d: Arc<OneBotDownstream> =
+                    Arc::new(OneBotDownstream::new(&ds.url, &ds.access_token));
+                let dd = d.clone();
+                d.spawn(sink);
+                Ok(dd)
             }
-            Ok(Arc::new(OneBotDownstream::new(&ds.url, &ds.access_token)))
         }
         "milky" => {
             if ds.endpoint.trim().is_empty() {
                 anyhow::bail!("downstream.kind=milky 需要配置 endpoint");
             }
-            Ok(Arc::new(MilkyDownstream::new(
-                &ds.endpoint,
-                &ds.access_token,
-            )))
+            let d = Arc::new(MilkyDownstream::new(&ds.endpoint, &ds.access_token));
+            let dd = d.clone();
+            d.spawn(sink).context("启动 milky 事件循环")?;
+            Ok(dd)
         }
         "satori" => {
             if ds.endpoint.trim().is_empty() {
@@ -90,12 +115,15 @@ fn build_downstream(
             if ds.platform.trim().is_empty() {
                 anyhow::bail!("downstream.kind=satori 需要配置 platform");
             }
-            Ok(Arc::new(SatoriDownstream::new(
+            let d = Arc::new(SatoriDownstream::new(
                 &ds.endpoint,
                 &ds.platform,
                 ds.user_id,
                 &ds.access_token,
-            )))
+            ));
+            let dd = d.clone();
+            d.spawn(sink).context("启动 satori 事件循环")?;
+            Ok(dd)
         }
         other => anyhow::bail!("未知 downstream.kind：{other}（支持 onebot / milky / satori）"),
     }
@@ -111,55 +139,14 @@ async fn run(config_path: &str) -> Result<()> {
     );
 
     // ---- 1. 下游：事件先进 channel，等会话就绪后再补发 ----
-    let downstream = build_downstream(&cfg.downstream)?;
     let (ev_tx, mut ev_rx) = tokio::sync::mpsc::unbounded_channel::<Value>();
     let sink: nyanyabot_connect::downstream::EventSink = Arc::new(move |v: Value| {
         let _ = ev_tx.send(v);
     });
+    let downstream = build_downstream(&cfg.downstream, sink).await?;
 
-    // 各下游的 spawn 形态不同
-    match cfg.downstream.kind.as_str() {
-        "onebot" => {
-            // OneBot 有多种形态：若配置了 reverse_ws / http_api / http_webhook 任一项，
-            // 走多形态实现；否则走传统的正向 WS。
-            let d = &cfg.downstream;
-            let multi = !d.reverse_ws_listen.is_empty()
-                || !d.http_api_base.is_empty()
-                || !d.http_webhook_listen.is_empty();
-
-            if multi {
-                let ds = Arc::new(OneBotMulti::new(OneBotMultiConfig {
-                    reverse_ws_listen: d.reverse_ws_listen.clone(),
-                    http_api_base: d.http_api_base.clone(),
-                    http_webhook_listen: d.http_webhook_listen.clone(),
-                    access_token: d.access_token.clone(),
-                }));
-                ds.clone()
-                    .spawn(sink.clone())
-                    .context("启动 onebot 多形态入站")?;
-            } else {
-                let ds = Arc::new(OneBotDownstream::new(&d.url, &d.access_token));
-                ds.spawn(sink.clone());
-            }
-        }
-        "milky" => {
-            let ds = Arc::new(MilkyDownstream::new(
-                &cfg.downstream.endpoint,
-                &cfg.downstream.access_token,
-            ));
-            ds.spawn(sink.clone()).context("启动 milky 事件循环")?;
-        }
-        "satori" => {
-            let ds = Arc::new(SatoriDownstream::new(
-                &cfg.downstream.endpoint,
-                &cfg.downstream.platform,
-                cfg.downstream.user_id,
-                &cfg.downstream.access_token,
-            ));
-            ds.spawn(sink.clone()).context("启动 satori 事件循环")?;
-        }
-        _ => unreachable!("已在 build_downstream 校验"),
-    }
+    // （下游构造与 spawn 已并入 build_downstream：全局唯一实例，
+    //   修复「hello 读 A 实例、identified 写 B 实例」的空 bot 表缺陷）
 
     // ---- 2. 上游：WS 连接 + initiator 握手 ----
     let key_id = cfg.key_id_bytes()?;
@@ -201,6 +188,7 @@ async fn run(config_path: &str) -> Result<()> {
             loop {
                 let cur = ds.bot_ids();
                 if cur != last {
+                    tracing::info!(?cur, ?last, "bot watcher: 列表变化，重发 control/hello");
                     if let Err(err) = sess_w.hello(&*ds) {
                         warn!(error = %err, "重发 control/hello 失败");
                     }
