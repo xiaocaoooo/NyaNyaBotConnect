@@ -31,6 +31,7 @@ pub mod downstream;
 pub mod fragment;
 pub mod protocol;
 pub mod session;
+pub mod shared;
 pub mod webui;
 pub mod wsstream;
 
@@ -64,6 +65,11 @@ pub mod private_api {
 /// 宿主侧的 `protocol::UNSUPPORTED_ACTION_RETCODE` 与此值必须一致；
 /// Connect 侧拦截也用同一个值，插件在任何路径下拿到的失败语义相同。
 pub const UNSUPPORTED_ACTION_RETCODE: i64 = 1404;
+
+// 共享工具集（escape_cq / constant_time_eq / check_inbound_token / jitter 等）
+pub use shared::{
+    check_inbound_token, constant_time_eq, escape_cq, jitter, next_request_id,
+};
 
 /// 链路级错误码。
 ///

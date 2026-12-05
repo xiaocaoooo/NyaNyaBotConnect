@@ -200,7 +200,7 @@ impl OneBotMulti {
             }
         };
 
-        let echo = next_id();
+        let echo = crate::shared::next_request_id();
         let (resp_tx, resp_rx) = oneshot::channel();
         pending.lock().expect("pending mutex").insert(echo.clone(), resp_tx);
 
@@ -459,7 +459,7 @@ async fn webhook_receive(
     headers: HeaderMap,
     body: Bytes,
 ) -> Response {
-    if !state.token.is_empty() && !token_ok(&state.token, &headers, q.access_token.as_deref()) {
+    if !state.token.is_empty() && crate::shared::check_inbound_token(&state.token, &headers, q.access_token.as_deref()).is_err() {
         return (StatusCode::UNAUTHORIZED, "unauthorized").into_response();
     }
     let Ok(event) = serde_json::from_slice::<Value>(&body) else {
@@ -468,28 +468,6 @@ async fn webhook_receive(
     state.this.note_self_id(&event);
     (state.sink)(event);
     StatusCode::NO_CONTENT.into_response()
-}
-
-fn token_ok(expected: &str, headers: &HeaderMap, query: Option<&str>) -> bool {
-    if let Some(raw) = headers.get("authorization").and_then(|v| v.to_str().ok())
-        && let Some(t) = raw.strip_prefix("Bearer ").or_else(|| raw.strip_prefix("bearer "))
-        && ct_eq(t, expected)
-    {
-        return true;
-    }
-    query.is_some_and(|t| ct_eq(t, expected))
-}
-
-fn ct_eq(a: &str, b: &str) -> bool {
-    let (a, b) = (a.as_bytes(), b.as_bytes());
-    if a.len() != b.len() {
-        return false;
-    }
-    let mut d = 0u8;
-    for (x, y) in a.iter().zip(b) {
-        d |= x ^ y;
-    }
-    d == 0
 }
 
 fn parse_http_json(raw: &[u8]) -> Result<Value> {
@@ -512,17 +490,6 @@ fn next_conn_id() -> u64 {
     N.fetch_add(1, Ordering::Relaxed)
 }
 
-fn next_id() -> String {
-    use std::sync::atomic::{AtomicU64, Ordering};
-    static N: AtomicU64 = AtomicU64::new(0);
-    let n = N.fetch_add(1, Ordering::Relaxed);
-    let ts = std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .map(|d| d.as_nanos())
-        .unwrap_or(0);
-    format!("{ts:x}-{n:x}")
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -543,9 +510,9 @@ mod tests {
 
     #[test]
     fn constant_time_compare_works() {
-        assert!(ct_eq("abc", "abc"));
-        assert!(!ct_eq("abc", "abd"));
-        assert!(!ct_eq("abc", "ab"));
+        assert!(crate::shared::constant_time_eq("abc", "abc"));
+        assert!(!crate::shared::constant_time_eq("abc", "abd"));
+        assert!(!crate::shared::constant_time_eq("abc", "ab"));
     }
 
     #[test]
@@ -565,7 +532,7 @@ mod tests {
 
     #[test]
     fn ids_unique() {
-        assert_ne!(next_id(), next_id());
+        assert_ne!(crate::shared::next_request_id(), crate::shared::next_request_id());
     }
 
     async fn free_port() -> u16 {

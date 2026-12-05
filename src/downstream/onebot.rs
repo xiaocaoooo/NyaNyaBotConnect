@@ -86,7 +86,7 @@ impl OneBotDownstream {
                     Err(err) => warn!(error = %err, "onebot downstream: connect failed"),
                 }
                 self.clear_link();
-                let delay = jitter(backoff);
+                let delay = crate::shared::jitter(backoff);
                 debug!(secs = delay, "onebot downstream: reconnecting");
                 tokio::time::sleep(Duration::from_secs(delay)).await;
                 backoff = (backoff * 2).min(max);
@@ -235,7 +235,7 @@ impl Downstream for OneBotDownstream {
             }
         }
 
-        let echo = next_id();
+        let echo = crate::shared::next_request_id();
         let (tx_resp, rx_resp) = oneshot::channel();
 
         let sender = {
@@ -276,31 +276,6 @@ impl Downstream for OneBotDownstream {
     }
 }
 
-/// 指数退避叠加 ±20% 抖动。
-fn jitter(secs: u64) -> u64 {
-    use std::time::{SystemTime, UNIX_EPOCH};
-    let nanos = SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map(|d| d.subsec_nanos() as u64)
-        .unwrap_or(0);
-    let span = secs / 5;
-    if span == 0 {
-        return secs.max(1);
-    }
-    (secs - span + nanos % (span * 2 + 1)).max(1)
-}
-
-fn next_id() -> String {
-    use std::sync::atomic::{AtomicU64, Ordering};
-    static N: AtomicU64 = AtomicU64::new(0);
-    let n = N.fetch_add(1, Ordering::Relaxed);
-    let ts = std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .map(|d| d.as_nanos())
-        .unwrap_or(0);
-    format!("{ts:x}-{n:x}")
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -310,7 +285,7 @@ mod tests {
         for base in [1u64, 5, 10, 60] {
             let span = base / 5;
             for _ in 0..50 {
-                let got = jitter(base);
+                let got = crate::shared::jitter(base);
                 assert!(got >= base.saturating_sub(span) && got <= base + span);
                 assert!(got >= 1);
             }
@@ -319,7 +294,7 @@ mod tests {
 
     #[test]
     fn ids_are_unique() {
-        assert_ne!(next_id(), next_id());
+        assert_ne!(crate::shared::next_request_id(), crate::shared::next_request_id());
     }
 
     #[tokio::test]

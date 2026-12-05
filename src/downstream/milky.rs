@@ -75,7 +75,7 @@ impl MilkyDownstream {
                 if let Err(err) = self.run_ws(&ws_url, sink.clone()).await {
                     warn!(error = %err, "milky downstream: ws ended");
                 }
-                let delay = jitter(backoff);
+                let delay = crate::shared::jitter(backoff);
                 debug!(secs = delay, "milky downstream: reconnecting ws");
                 tokio::time::sleep(Duration::from_secs(delay)).await;
                 backoff = (backoff * 2).min(max);
@@ -204,20 +204,6 @@ fn parse_http_json(raw: &[u8]) -> Result<Value> {
     }
 
     serde_json::from_slice::<Value>(body).context("milky: body is not JSON")
-}
-
-/// ±20% 抖动。
-fn jitter(secs: u64) -> u64 {
-    use std::time::{SystemTime, UNIX_EPOCH};
-    let nanos = SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map(|d| d.subsec_nanos() as u64)
-        .unwrap_or(0);
-    let span = secs / 5;
-    if span == 0 {
-        return secs.max(1);
-    }
-    (secs - span + nanos % (span * 2 + 1)).max(1)
 }
 
 #[cfg(test)]
