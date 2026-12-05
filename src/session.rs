@@ -100,6 +100,7 @@ where
 }
 
 /// 会话句柄：向下游转发上游请求，向上游推送下游事件。
+#[derive(Clone)]
 pub struct Session {
     tx: mpsc::UnboundedSender<Message>,
 }

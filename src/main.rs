@@ -188,6 +188,29 @@ async fn run(config_path: &str) -> Result<()> {
         warn!(error = %err, "发送 control/hello 失败");
     }
 
+    // ---- 4.5 bot 列表巡检 ----
+    // 下游的 bot identified 是异步完成的（连接后 get_login_info 往返），
+    // 握手瞬间的 hello 可能赶在识别完成之前发出（生产缺陷：后识别的
+    // bot 永远不上报宿主，导致宿主把该 bot 的出站 call 全部拒发）。
+    // 周期快照比对，变化即重发 control/hello；对 milky/satori 同样生效。
+    {
+        let ds = downstream.clone();
+        let sess_w = sess.clone();
+        tokio::spawn(async move {
+            let mut last: Vec<i64> = Vec::new();
+            loop {
+                let cur = ds.bot_ids();
+                if cur != last {
+                    if let Err(err) = sess_w.hello(&*ds) {
+                        warn!(error = %err, "重发 control/hello 失败");
+                    }
+                    last = cur;
+                }
+                tokio::time::sleep(std::time::Duration::from_secs(2)).await;
+            }
+        });
+    }
+
     // ---- 5. WebUI（可选）----
     let stats = nyanyabot_connect::webui::Stats::new();
     stats
