@@ -259,7 +259,7 @@ Curve25519 + ChaCha20-Poly1305 + BLAKE2s + SHA2 + getrandom）：
 由 Connect 主动出连的三条 WebSocket 链路 —— OneBot 正向 WS、Milky 事件 WS、Satori 事件 WS ——
 断线重连一律是指数退避 `1 秒 -> 60 秒` 封顶、每次翻倍，并叠加 ±20 % 抖动（`shared::jitter`），
 以避免多个 Connect 同时重连把协议端打出尖峰。HTTP 请求路径（Milky、Satori、OneBot HTTP API）
-一次调用一个请求、不重试。动作调用超时统一为 30 秒（`CALL_TIMEOUT` / `HTTP_TIMEOUT`）。
+一次调用一个请求、同样 30 秒超时、且不重试。动作调用超时统一为 30 秒（`CALL_TIMEOUT` / `HTTP_TIMEOUT`）。
 
 ### 3.2 OneBot 正向 WebSocket（`src/downstream/onebot.rs`）
 
